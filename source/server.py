@@ -16,6 +16,7 @@ import socket
 import threading
 import struct
 import time
+import sys
 import tkinter as tk
 from tkinter import scrolledtext
 from config import (
