@@ -171,10 +171,10 @@ class ChatClient:
     # ==================== 登录对话框 ====================
 
     def _show_login(self):
-        """显示登录对话框"""
+        """显示登录对话框（IP/端口分离 + 自动搜索）"""
         dlg = tk.Toplevel(self.root)
         dlg.title("登录")
-        dlg.geometry("380x260")
+        dlg.geometry("420x400")
         dlg.resizable(False, False)
         dlg.transient(self.root)
         dlg.grab_set()
@@ -185,52 +185,228 @@ class ChatClient:
         self.root.update_idletasks()
         rx, ry = self.root.winfo_x(), self.root.winfo_y()
         rw, rh = self.root.winfo_width(), self.root.winfo_height()
-        dx = rx + (rw - 380) // 2
-        dy = ry + (rh - 260) // 2
+        dx = rx + (rw - 420) // 2
+        dy = ry + (rh - 400) // 2
         dlg.geometry(f"+{dx}+{dy}")
 
         tk.Label(dlg, text="💬 局域网即时聊天系统",
-                 font=(THEME['font_family'], 14, 'bold'), bg='#f0f0f0').pack(pady=(20, 15))
+                 font=(THEME['font_family'], 14, 'bold'), bg='#f0f0f0').pack(pady=(20, 10))
 
-        # 用户名
+        # ---- 用户名 ----
         f1 = tk.Frame(dlg, bg='#f0f0f0')
-        f1.pack(pady=4)
+        f1.pack(pady=4, fill=tk.X, padx=50)
         tk.Label(f1, text="用户名：", font=(THEME['font_family'], 10), bg='#f0f0f0').pack(side=tk.LEFT)
         self.var_username = tk.StringVar()
-        e1 = tk.Entry(f1, textvariable=self.var_username, font=(THEME['font_family'], 10), width=22)
+        e1 = tk.Entry(f1, textvariable=self.var_username, font=(THEME['font_family'], 10), width=20)
         e1.pack(side=tk.LEFT, padx=4)
         e1.focus_set()
 
-        # 服务器地址
+        # ---- 服务器 IP ----
         f2 = tk.Frame(dlg, bg='#f0f0f0')
-        f2.pack(pady=4)
-        tk.Label(f2, text="服务器：", font=(THEME['font_family'], 10), bg='#f0f0f0').pack(side=tk.LEFT)
-        self.var_server = tk.StringVar(value=f"{DEFAULT_SERVER_IP}:{DEFAULT_SERVER_PORT}")
-        e2 = tk.Entry(f2, textvariable=self.var_server, font=(THEME['font_family'], 10), width=22)
+        f2.pack(pady=4, fill=tk.X, padx=50)
+        tk.Label(f2, text="IP 地址：", font=(THEME['font_family'], 10), bg='#f0f0f0').pack(side=tk.LEFT)
+        self.var_ip = tk.StringVar(value=DEFAULT_SERVER_IP)
+        e2 = tk.Entry(f2, textvariable=self.var_ip, font=(THEME['font_family'], 10), width=20)
         e2.pack(side=tk.LEFT, padx=4)
+
+        # ---- 端口 ----
+        f3 = tk.Frame(dlg, bg='#f0f0f0')
+        f3.pack(pady=4, fill=tk.X, padx=50)
+        tk.Label(f3, text="端  口：", font=(THEME['font_family'], 10), bg='#f0f0f0').pack(side=tk.LEFT)
+        self.var_port = tk.StringVar(value=str(DEFAULT_SERVER_PORT))
+        e3 = tk.Entry(f3, textvariable=self.var_port, font=(THEME['font_family'], 10), width=10)
+        e3.pack(side=tk.LEFT, padx=4)
+
+        # ---- 搜索按钮 ----
+        search_frame = tk.Frame(dlg, bg='#f0f0f0')
+        search_frame.pack(pady=(10, 2), fill=tk.X, padx=50)
+
+        self.btn_scan = tk.Button(
+            search_frame, text="🔍 自动搜索局域网聊天室",
+            command=lambda: self._scan_network(dlg),
+            font=(THEME['font_family'], 9),
+            bg='#388a34', fg='white',
+            activebackground='#4da649',
+            relief=tk.FLAT, cursor='hand2',
+            padx=10, pady=4
+        )
+        self.btn_scan.pack(side=tk.LEFT)
+
+        # ---- 搜索结果 ----
+        self.lbl_scan_status = tk.Label(
+            dlg, text="", font=(THEME['font_family'], 8),
+            bg='#f0f0f0', fg='#808080'
+        )
+        self.lbl_scan_status.pack()
+
+        # 搜索结果列表
+        list_frame = tk.Frame(dlg, bg='#f0f0f0')
+        list_frame.pack(pady=2, fill=tk.BOTH, expand=True, padx=50)
+        scrollbar = tk.Scrollbar(list_frame)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.server_listbox = tk.Listbox(
+            list_frame, height=4,
+            font=(THEME['font_family'], 9),
+            yscrollcommand=scrollbar.set,
+            selectmode=tk.SINGLE,
+            bg='#ffffff', fg='#333333'
+        )
+        self.server_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.config(command=self.server_listbox.yview)
+        self.server_listbox.bind('<<ListboxSelect>>', self._on_server_select)
+
+        # ---- 登录按钮 ----
+        btn_frame = tk.Frame(dlg, bg='#f0f0f0')
+        btn_frame.pack(pady=(8, 15))
 
         def do_login():
             name = self.var_username.get().strip()
             if not name:
                 messagebox.showwarning("提示", "请输入用户名", parent=dlg)
                 return
-            addr = self.var_server.get().strip()
-            host, _, port_str = addr.partition(':')
+            ip = self.var_ip.get().strip()
+            port_str = self.var_port.get().strip()
             try:
-                port = int(port_str) if port_str else DEFAULT_SERVER_PORT
+                port = int(port_str)
+                if port < 1 or port > 65535:
+                    raise ValueError
             except ValueError:
-                port = DEFAULT_SERVER_PORT
+                messagebox.showwarning("提示", "端口号无效 (1-65535)", parent=dlg)
+                return
 
             self.username = name
             dlg.destroy()
-            self._connect(host, port)
+            self._connect(ip, port)
 
-        tk.Button(dlg, text="进入聊天", command=do_login,
+        tk.Button(btn_frame, text="进入聊天", command=do_login,
                   font=(THEME['font_family'], 10, 'bold'),
-                  bg='#007acc', fg='white', width=18, pady=4,
-                  relief=tk.FLAT, cursor='hand2').pack(pady=15)
+                  bg='#007acc', fg='white', width=14, pady=4,
+                  relief=tk.FLAT, cursor='hand2').pack(side=tk.LEFT, padx=3)
+
+        tk.Button(btn_frame, text="取消", command=self.root.destroy,
+                  font=(THEME['font_family'], 10),
+                  bg='#888', fg='white', width=8, pady=4,
+                  relief=tk.FLAT, cursor='hand2').pack(side=tk.LEFT, padx=3)
 
         dlg.bind('<Return>', lambda e: do_login())
+
+    # ==================== 局域网扫描 ====================
+
+    def _scan_network(self, parent_dlg):
+        """扫描局域网中运行聊天服务器的机器"""
+        self.btn_scan.config(state='disabled', text="⏳ 扫描中...")
+        self.lbl_scan_status.config(text="正在扫描局域网...", fg='#569cd6')
+        self.server_listbox.delete(0, tk.END)
+        parent_dlg.update_idletasks()
+
+        # 后台线程扫描
+        import threading
+        threading.Thread(
+            target=self._do_scan,
+            args=(parent_dlg,),
+            daemon=True
+        ).start()
+
+    def _do_scan(self, parent_dlg):
+        """实际扫描逻辑（后台线程）"""
+        found = []
+
+        try:
+            # 获取本机局域网段
+            local_ip = self._get_local_ip()
+            parts = local_ip.split('.')
+            if len(parts) == 4 and parts[0] in ('192', '172', '10'):
+                subnet = f"{parts[0]}.{parts[1]}.{parts[2]}."
+            else:
+                # fallback: 常见局域网段
+                subnets_to_scan = ['192.168.1.', '192.168.0.', '10.0.0.']
+                subnet = subnets_to_scan[0]
+        except Exception:
+            subnets_to_scan = ['192.168.1.', '192.168.0.']
+            subnet = subnets_to_scan[0]
+
+        port = int(self.var_port.get().strip() or '9999')
+
+        # 扫描当前网段 .1 - .254
+        ips_to_check = [f"{subnet}{i}" for i in range(1, 255)]
+
+        # 先检查网管/常用IP（更快找到）
+        priority_ips = [f"{subnet}1", f"{subnet}2", local_ip]
+        ips_to_check = priority_ips + [ip for ip in ips_to_check if ip not in priority_ips]
+
+        # 限制扫描数量，避免太慢
+        max_scan = 100
+        checked = 0
+
+        import socket as sock_module
+        for ip in ips_to_check:
+            if checked >= max_scan:
+                break
+            try:
+                s = sock_module.socket(sock_module.AF_INET, sock_module.SOCK_STREAM)
+                s.settimeout(0.15)  # 快速超时
+                result = s.connect_ex((ip, port))
+                s.close()
+                if result == 0:
+                    found.append(ip)
+                    # 实时更新 UI
+                    self.root.after(0, lambda ip=ip: self._add_scan_result(ip))
+                checked += 1
+            except Exception:
+                checked += 1
+                continue
+
+        # 扫描完成
+        self.root.after(0, lambda: self._scan_done(parent_dlg, found))
+
+    def _add_scan_result(self, ip):
+        """添加单个扫描结果到列表"""
+        self.server_listbox.insert(tk.END, f"🟢 {ip}:{self.var_port.get()}")
+
+    def _scan_done(self, parent_dlg, found):
+        """扫描完成回调"""
+        self.btn_scan.config(state='normal', text="🔍 自动搜索局域网聊天室")
+
+        if found:
+            self.lbl_scan_status.config(
+                text=f"✅ 找到 {len(found)} 个聊天服务器，点击选择",
+                fg='#388a34'
+            )
+        else:
+            self.lbl_scan_status.config(
+                text="❌ 未找到服务器，请手动输入 IP",
+                fg='#c5610a'
+            )
+            # 添加手动提示
+            self.server_listbox.insert(tk.END, "（未找到，请手动输入 IP 地址）")
+
+    def _on_server_select(self, event):
+        """点击搜索结果时自动填入 IP"""
+        selection = self.server_listbox.curselection()
+        if not selection:
+            return
+
+        text = self.server_listbox.get(selection[0])
+        if text.startswith("🟢 "):
+            # 解析 IP:PORT
+            addr = text[3:]  # 去掉 🟢
+            if ':' in addr:
+                ip, port = addr.rsplit(':', 1)
+                self.var_ip.set(ip)
+                self.var_port.set(port)
+
+    @staticmethod
+    def _get_local_ip():
+        """获取本机局域网 IP"""
+        import socket as sock_module
+        try:
+            s = sock_module.socket(sock_module.AF_INET, sock_module.SOCK_DGRAM)
+            s.connect(('8.8.8.8', 80))
+            ip = s.getsockname()[0]
+            s.close()
+            return ip
+        except Exception:
+            return '127.0.0.1'
 
     # ==================== 网络连接 ====================
 
