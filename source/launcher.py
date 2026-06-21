@@ -91,7 +91,7 @@ class Launcher:
             y = i * (height // 5)
             c.create_rectangle(0, y, 999, y + height // 5 + 1, fill=color, outline='')
         c.create_text(14, height // 2, anchor='w', text=text,
-                      fill='white', font=(FONT, 13, 'bold'))
+                      fill='white', font=(FONT, 15, 'bold'))
         return c
 
     def _build_ui(self):
@@ -100,58 +100,66 @@ class Launcher:
 
         # 主容器
         main = tk.Frame(self.root, bg=BG)
-        main.pack(fill=tk.BOTH, expand=True, padx=20, pady=16)
+        main.pack(fill=tk.BOTH, expand=True, padx=24, pady=20)
 
         # ===== 信息卡片 =====
-        card = tk.Frame(main, bg=BG_CARD, padx=16, pady=12)
-        card.pack(fill=tk.X, pady=(0, 14))
+        card = tk.Frame(main, bg=BG_CARD, padx=20, pady=16)
+        card.pack(fill=tk.X, pady=(0, 16))
 
-        tk.Label(card, text="局域网即时聊天系统", font=(FONT, 14, 'bold'),
+        tk.Label(card, text="TeleChat - 局域网即时聊天系统", font=(FONT, 16, 'bold'),
                  bg=BG_CARD, fg=ACCENT).pack(anchor=tk.W)
 
-        tk.Label(card, text=f"v1.0  |  {'打包版' if IS_FROZEN else '开发版'}",
-                 font=(FONT, 9), bg=BG_CARD, fg=TEXT_SEC).pack(anchor=tk.W, pady=(2, 0))
+        tk.Label(card, text=f"v1.0  |  {'📦 打包版' if IS_FROZEN else '💻 开发版'}",
+                 font=(FONT, 11), bg=BG_CARD, fg=TEXT_SEC).pack(anchor=tk.W, pady=(3, 0))
 
-        tk.Label(card, text=f"🖥 本机 IP: {self.local_ip}  |  端口: 9999",
-                 font=(FONT, 10), bg=BG_CARD, fg=TEXT).pack(anchor=tk.W, pady=(6, 0))
+        tk.Label(card, text=f"🖥  本机 IP: {self.local_ip}   |   端口: 9999",
+                 font=(FONT, 12), bg=BG_CARD, fg=TEXT).pack(anchor=tk.W, pady=(8, 0))
 
         # 功能标签
         features_frame = tk.Frame(card, bg=BG_CARD)
-        features_frame.pack(anchor=tk.W, pady=(8, 0))
-        for tag in ['公共聊天', '私聊', '聊天室', '文件传输', '表情包']:
-            lbl = tk.Label(features_frame, text=f"#{tag}",
-                           font=(FONT, 8), bg='#25364a', fg=ACCENT,
-                           padx=6, pady=2)
-            lbl.pack(side=tk.LEFT, padx=2)
+        features_frame.pack(anchor=tk.W, pady=(10, 0))
+        for tag in ['#公共聊天', '#私聊', '#聊天室', '#文件传输', '#表情包']:
+            lbl = tk.Label(features_frame, text=tag,
+                           font=(FONT, 10), bg='#25364a', fg=ACCENT,
+                           padx=8, pady=3)
+            lbl.pack(side=tk.LEFT, padx=3)
 
         # ===== 提示 =====
-        tk.Label(main, text="先在一台电脑启动服务器，再启动客户端连接",
-                 font=(FONT, 9), bg=BG, fg=TEXT_SEC).pack(pady=(0, 10))
+        tk.Label(main, text="💡 先在一台电脑启动「服务器」，再启动「客户端」连接",
+                 font=(FONT, 11), bg=BG, fg=TEXT_SEC).pack(pady=(0, 14))
 
         # ===== 按钮 =====
         btn_frame = tk.Frame(main, bg=BG)
         btn_frame.pack(fill=tk.X)
 
         def make_btn(text, cmd, color, hover=''):
-            btn = tk.Button(btn_frame, text=text, command=cmd,
-                            font=(FONT, 11, 'bold'), anchor='center',
+            frame = tk.Frame(btn_frame, bg=BG)
+            frame.pack(fill=tk.X, pady=4)
+            btn = tk.Button(frame, text=text, command=cmd,
+                            font=(FONT, 13, 'bold'), anchor='center',
                             bg=color, fg='white', activebackground=hover or color,
-                            relief=tk.FLAT, bd=0, height=2,
+                            relief=tk.FLAT, bd=0, height=2, padx=10,
                             cursor='hand2')
-            btn.pack(fill=tk.X, pady=4)
+            btn.pack(fill=tk.X, ipady=4)
+            # 悬停效果
+            def e_in(e):
+                btn.config(bg=hover or color)
+                frame.config(bg=hover or color)
+            def e_out(e):
+                btn.config(bg=color)
+                frame.config(bg=BG)
+            btn.bind('<Enter>', e_in)
+            btn.bind('<Leave>', e_out)
             return btn
 
         self.btn_server = make_btn(
-            '🖥  启动服务器                          ',
-            self._start_server, ACCENT, ACCENT_HOVER)
+            '🖥  启动服务器', self._start_server, ACCENT, ACCENT_HOVER)
 
         self.btn_client = make_btn(
-            '💬  启动客户端                           ',
-            self._start_client, GREEN, '#5cb860')
+            '💬  启动客户端', self._start_client, GREEN, '#5cb860')
 
         self.btn_both = make_btn(
-            '🚀  一键启动（服务器 + 客户端）       ',
-            self._start_both, ORANGE, '#ffb74d')
+            '🚀  一键启动（服务器 + 客户端）', self._start_both, ORANGE, '#ffb74d')
 
         # ===== 状态 =====
         status_frame = tk.Frame(main, bg=BG, height=40)
@@ -159,83 +167,23 @@ class Launcher:
         status_frame.pack_propagate(False)
 
         self.lbl_status = tk.Label(
-            status_frame, text="就绪 - 请选择启动模式",
-            font=(FONT, 9), bg=BG, fg=TEXT_SEC)
+            status_frame, text="就绪  -  请点击按钮启动",
+            font=(FONT, 11), bg=BG, fg=TEXT_SEC)
         self.lbl_status.pack(side=tk.LEFT)
 
         # ===== 底部按钮 =====
         bottom = tk.Frame(self.root, bg=BG)
-        bottom.pack(fill=tk.X, padx=20, pady=(0, 16))
+        bottom.pack(fill=tk.X, padx=24, pady=(0, 20))
 
-        tk.Button(bottom, text="❌ 退出", command=self._on_close,
-                  font=(FONT, 10), bg=BG_BTN, fg=TEXT_SEC,
-                  activebackground='#3a4a5a', activeforeground=TEXT,
-                  relief=tk.FLAT, bd=0, padx=20, pady=6,
+        tk.Button(bottom, text="❌  退出程序", command=self._on_close,
+                  font=(FONT, 11), bg=BG_BTN, fg=TEXT,
+                  activebackground='#3a4a5a', activeforeground='white',
+                  relief=tk.FLAT, bd=0, padx=24, pady=8,
                   cursor='hand2').pack(side=tk.RIGHT)
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ==================== 启动逻辑 ====================
-
-        # 按钮区域
-        btn_frame = tk.Frame(self.root, bg='#1e1e1e')
-        btn_frame.pack(pady=16)
-
-        btn_kwargs = {
-            'font': (FONT, 11, 'bold'),
-            'width': 26, 'height': 2,
-            'bd': 0, 'cursor': 'hand2'
-        }
-
-        # 启动服务器按钮
-        self.btn_server = tk.Button(
-            btn_frame, text="🖥  启动服务器",
-            command=self._start_server,
-            bg='#0e639c', fg='white',
-            activebackground='#1177bb', activeforeground='white',
-            **btn_kwargs
-        )
-        self.btn_server.pack(pady=5)
-
-        # 启动客户端按钮
-        self.btn_client = tk.Button(
-            btn_frame, text="💬  启动客户端",
-            command=self._start_client,
-            bg='#388a34', fg='white',
-            activebackground='#4da649', activeforeground='white',
-            **btn_kwargs
-        )
-        self.btn_client.pack(pady=5)
-
-        # 一键测试按钮
-        self.btn_both = tk.Button(
-            btn_frame, text="🚀  一键启动（服务器+客户端）",
-            command=self._start_both,
-            bg='#c5610a', fg='white',
-            activebackground='#e07f20', activeforeground='white',
-            **btn_kwargs
-        )
-        self.btn_both.pack(pady=5)
-
-        # 状态
-        self.lbl_status = tk.Label(
-            self.root, text="就绪 - 请选择启动模式",
-            font=(FONT, 9),
-            bg='#1e1e1e', fg='#808080'
-        )
-        self.lbl_status.pack(pady=(12, 5))
-
-        # 退出按钮
-        tk.Button(
-            self.root, text="退出",
-            command=self._on_close,
-            font=(FONT, 9),
-            bg='#3e3e3e', fg='#d4d4d4',
-            activebackground='#555',
-            bd=0, padx=20, pady=5, cursor='hand2'
-        ).pack(pady=5)
-
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ==================== 启动逻辑 ====================
 

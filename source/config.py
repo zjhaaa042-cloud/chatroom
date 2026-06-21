@@ -47,10 +47,10 @@ THEME = {
     'bubble_system': '#1a2a3a',
 
     # 文字
-    'text_primary': '#e9e9e9',
-    'text_secondary': '#868e96',
+    'text_primary': '#ffffff',
+    'text_secondary': '#aab2bd',
     'text_self': '#ffffff',
-    'text_other': '#e9e9e9',
+    'text_other': '#ffffff',
 
     # 标签色
     'accent': '#2ea6ff',          # Telegram 蓝
@@ -77,8 +77,8 @@ THEME = {
 
     # 字体
     'font': FONT,
-    'font_size': 11,
-    'font_small': 9,
+    'font_size': 12,
+    'font_small': 10,
 
     # 圆角
     'radius': 8,
