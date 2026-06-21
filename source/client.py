@@ -387,9 +387,14 @@ class ChatClient:
             return
 
         text = self.server_listbox.get(selection[0])
+        # 格式: "🟢 IP:PORT"（🟢 1字符 + 空格 + IP + : + PORT）
         if text.startswith("🟢 "):
-            # 解析 IP:PORT
-            addr = text[3:]  # 去掉 🟢
+            addr = text[3:]  # 去掉 "🟢 "（emoji 1字符 + 空格 1字符 = 2字符... 等等，🟢是1个Unicode码点）
+                              # 实际: "🟢 192.168.1.1:9999"
+                              #       0123456...
+                              # 🟢 在 Python 3 中算 1 个字符
+                              # 所以 text[2:] 才是去掉 "🟢"
+            addr = text[2:]  # 正确去掉 "🟢"
             if ':' in addr:
                 ip, port = addr.rsplit(':', 1)
                 self.var_ip.set(ip)
