@@ -528,12 +528,60 @@ class ChatClient:
             messagebox.showwarning("提示", "未连接到服务器")
             return
 
-        target = simpledialog.askstring("发送文件", "接收文件的用户名:", parent=self.root)
-        if not target or not target.strip():
+        target = self._ask_target_user()
+        if not target:
             return
 
         target = target.strip()
         self.socket.sendall(f"/file {target}".encode('utf-8'))
+
+    def _ask_target_user(self):
+        """非模态询问接收文件用户名"""
+        result = [None]  # 用列表捕获返回值
+
+        dlg = tk.Toplevel(self.root)
+        dlg.title("发送文件 - 可同时聊天")
+        dlg.geometry("340x160")
+        dlg.transient(self.root)
+        dlg.configure(bg='#f0f0f0')
+        dlg.resizable(False, False)
+
+        # 居中
+        dlg.update_idletasks()
+        rx, ry = self.root.winfo_x(), self.root.winfo_y()
+        rw, rh = self.root.winfo_width(), self.root.winfo_height()
+        dx = rx + (rw - 340) // 2
+        dy = ry + (rh - 160) // 2
+        dlg.geometry(f"+{dx}+{dy}")
+
+        tk.Label(dlg, text="接收文件的用户名:",
+                 font=(THEME['font_family'], 10), bg='#f0f0f0').pack(pady=(20, 8))
+
+        var_name = tk.StringVar()
+        entry = tk.Entry(dlg, textvariable=var_name,
+                        font=(THEME['font_family'], 10), width=22)
+        entry.pack(pady=2)
+        entry.focus_set()
+
+        def confirm():
+            result[0] = var_name.get().strip()
+            dlg.destroy()
+
+        def cancel():
+            dlg.destroy()
+
+        btn_frame = tk.Frame(dlg, bg='#f0f0f0')
+        btn_frame.pack(pady=12)
+        tk.Button(btn_frame, text="确定", command=confirm,
+                  bg='#007acc', fg='white', width=8,
+                  font=(THEME['font_family'], 9)).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="取消", command=cancel,
+                  bg='#888', fg='white', width=8,
+                  font=(THEME['font_family'], 9)).pack(side=tk.LEFT, padx=5)
+
+        dlg.bind('<Return>', lambda e: confirm())
+        dlg.wait_window()
+        return result[0]
 
     def _handle_file_ready(self, text):
         """服务器回复文件就绪，打开文件选择器"""
@@ -653,12 +701,12 @@ class ChatClient:
     # ==================== 工具栏功能 ====================
 
     def _open_emoji(self):
-        """表情选择窗口"""
+        """表情选择窗口（非模态，不影响聊天）"""
         win = tk.Toplevel(self.root)
-        win.title("选择表情")
+        win.title("选择表情 - 可同时聊天")
         win.geometry("320x240")
         win.transient(self.root)
-        win.grab_set()
+        # 不调用 grab_set()，保持主窗口可操作
         win.configure(bg='#f0f0f0')
 
         tk.Label(win, text="点击表情即可发送", font=(THEME['font_family'], 10),
@@ -696,8 +744,41 @@ class ChatClient:
             self._display(f"[!] 请求失败: {e}\n", 'error')
 
     def _show_help(self):
-        """显示帮助"""
-        messagebox.showinfo("命令帮助", HELP_TEXT)
+        """显示帮助（非模态窗口，不影响聊天）"""
+        win = tk.Toplevel(self.root)
+        win.title("命令帮助 - 可同时聊天")
+        win.geometry("480x420")
+        win.transient(self.root)
+        win.configure(bg='#f0f0f0')
+
+        # 居中
+        win.update_idletasks()
+        rx, ry = self.root.winfo_x(), self.root.winfo_y()
+        rw, rh = self.root.winfo_width(), self.root.winfo_height()
+        dx = rx + (rw - 480) // 2
+        dy = ry + (rh - 420) // 2
+        win.geometry(f"+{dx}+{dy}")
+
+        tk.Label(win, text="💡 命令帮助",
+                 font=(THEME['font_family'], 14, 'bold'),
+                 bg='#f0f0f0').pack(pady=(15, 10))
+
+        text_frame = tk.Frame(win, bg='#f0f0f0')
+        text_frame.pack(fill=tk.BOTH, expand=True, padx=15, pady=5)
+
+        help_box = scrolledtext.ScrolledText(
+            text_frame, wrap=tk.WORD, width=52, height=16,
+            font=(THEME['font_family'], 10),
+            bg='#1e1e1e', fg='#d4d4d4'
+        )
+        help_box.pack(fill=tk.BOTH, expand=True)
+        help_box.insert('1.0', HELP_TEXT)
+        help_box.config(state='disabled')
+
+        tk.Button(win, text="关闭", command=win.destroy,
+                  font=(THEME['font_family'], 10),
+                  bg='#007acc', fg='white', width=10, pady=3,
+                  relief=tk.FLAT, cursor='hand2').pack(pady=(5, 15))
 
     def _clear_chat(self):
         """清屏"""
