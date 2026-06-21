@@ -1,5 +1,5 @@
 """
-聊天系统 - 图形启动菜单
+聊天系统 - 图形启动菜单 (Telegram 风格)
 双击即可选择启动服务器或客户端
 支持 Windows / macOS / Linux
 """
@@ -14,39 +14,46 @@ import socket
 # 平台检测
 IS_MAC = sys.platform == 'darwin'
 IS_WIN = sys.platform == 'win32'
-IS_FROZEN = getattr(sys, 'frozen', False)  # PyInstaller 打包后为 True
+IS_FROZEN = getattr(sys, 'frozen', False)
 
 # 定位应用目录
-# PyInstaller --onefile 会将 exe 解压到临时目录运行，
-# __file__ 指向临时目录，必须用 sys.executable 获取 exe 真实路径
 if IS_FROZEN:
     APP_DIR = os.path.dirname(os.path.abspath(sys.executable))
 else:
     APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# Telegram 暗色主题
+BG = '#17212b'
+BG_CARD = '#1c2a3a'
+BG_BTN = '#232e3c'
+ACCENT = '#2ea6ff'
+ACCENT_HOVER = '#3cb4ff'
+GREEN = '#4caf50'
+ORANGE = '#ff9800'
+TEXT = '#e9e9e9'
+TEXT_SEC = '#868e96'
+HEADER_COLORS = ['#1a3a5c', '#1d3d60', '#204064', '#234368', '#26466c']
+
 # 跨平台字体
 if IS_MAC:
     FONT = 'PingFang SC'
 elif IS_WIN:
-    FONT = 'Microsoft YaHei'
+    FONT = 'Segoe UI'
 else:
     FONT = 'DejaVu Sans'
 
 # 可执行文件 / 脚本路径
 if IS_FROZEN:
-    # 打包后：同级目录下的 exe
     PYTHON_EXE = sys.executable
     SERVER_TARGET = os.path.join(APP_DIR, '聊天服务器.exe')
     CLIENT_TARGET = os.path.join(APP_DIR, '聊天客户端.exe')
 else:
-    # 开发模式：使用 Python 运行 .py 脚本
     PYTHON_EXE = sys.executable
     SERVER_TARGET = os.path.join(APP_DIR, 'server.py')
     CLIENT_TARGET = os.path.join(APP_DIR, 'client.py')
 
 
 def get_local_ip():
-    """获取本机局域网 IP"""
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(('8.8.8.8', 80))
@@ -58,14 +65,18 @@ def get_local_ip():
 
 
 class Launcher:
-    """图形启动菜单"""
+    """Telegram 风格启动菜单"""
 
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title("局域网即时聊天系统 - 启动菜单")
-        self.root.geometry("550x480")
+        self.root.title("TeleChat 启动器")
+        self.root.geometry("520x520")
         self.root.resizable(False, False)
-        self.root.configure(bg='#1e1e1e')
+        self.root.configure(bg=BG)
+        try:
+            self.root.attributes('-alpha', 0.98)
+        except Exception:
+            pass
 
         self.server_process = None
         self.client_process = None
@@ -73,41 +84,98 @@ class Launcher:
 
         self._build_ui()
 
+    def _gradient_header(self, parent, height=44, text=""):
+        c = tk.Canvas(parent, height=height, highlightthickness=0, bg=HEADER_COLORS[0])
+        c.pack(fill=tk.X)
+        for i, color in enumerate(HEADER_COLORS):
+            y = i * (height // 5)
+            c.create_rectangle(0, y, 999, y + height // 5 + 1, fill=color, outline='')
+        c.create_text(14, height // 2, anchor='w', text=text,
+                      fill='white', font=(FONT, 13, 'bold'))
+        return c
+
     def _build_ui(self):
-        # 标题
-        title = tk.Label(
-            self.root, text="💬 局域网即时聊天系统",
-            font=(FONT, 18, 'bold'),
-            bg='#1e1e1e', fg='#4ec9b0'
-        )
-        title.pack(pady=(30, 5))
+        # 渐变标题栏
+        self._gradient_header(self.root, 44, "💬 TeleChat 启动器")
 
-        tk.Label(
-            self.root, text=f"v1.0  |  基于 Socket 通信  |  {'打包版' if IS_FROZEN else '开发版'}",
-            font=(FONT, 9),
-            bg='#1e1e1e', fg='#6a6a6a'
-        ).pack(pady=(0, 12))
+        # 主容器
+        main = tk.Frame(self.root, bg=BG)
+        main.pack(fill=tk.BOTH, expand=True, padx=20, pady=16)
 
-        # IP 信息
-        ip_frame = tk.Frame(self.root, bg='#2d2d2d', padx=15, pady=10)
-        ip_frame.pack(fill=tk.X, padx=40, pady=5)
-        tk.Label(
-            ip_frame,
-            text=f"🖥 本机 IP: {self.local_ip}  |  端口: 9999",
-            font=(FONT, 10), bg='#2d2d2d', fg='#d4d4d4'
-        ).pack()
+        # ===== 信息卡片 =====
+        card = tk.Frame(main, bg=BG_CARD, padx=16, pady=12)
+        card.pack(fill=tk.X, pady=(0, 14))
 
-        # 功能说明
-        info_frame = tk.Frame(self.root, bg='#2d2d2d', padx=15, pady=10)
-        info_frame.pack(fill=tk.X, padx=40, pady=(12, 5))
-        for text in [
-            "功能：公共聊天 | 私聊 | 聊天室 | 文件传输 | 表情包",
-            "使用：先在一台电脑启动服务器，再启动客户端"
-        ]:
-            tk.Label(
-                info_frame, text=text,
-                font=(FONT, 9), bg='#2d2d2d', fg='#808080'
-            ).pack(anchor=tk.W)
+        tk.Label(card, text="局域网即时聊天系统", font=(FONT, 14, 'bold'),
+                 bg=BG_CARD, fg=ACCENT).pack(anchor=tk.W)
+
+        tk.Label(card, text=f"v1.0  |  {'打包版' if IS_FROZEN else '开发版'}",
+                 font=(FONT, 9), bg=BG_CARD, fg=TEXT_SEC).pack(anchor=tk.W, pady=(2, 0))
+
+        tk.Label(card, text=f"🖥 本机 IP: {self.local_ip}  |  端口: 9999",
+                 font=(FONT, 10), bg=BG_CARD, fg=TEXT).pack(anchor=tk.W, pady=(6, 0))
+
+        # 功能标签
+        features_frame = tk.Frame(card, bg=BG_CARD)
+        features_frame.pack(anchor=tk.W, pady=(8, 0))
+        for tag in ['公共聊天', '私聊', '聊天室', '文件传输', '表情包']:
+            lbl = tk.Label(features_frame, text=f"#{tag}",
+                           font=(FONT, 8), bg='#25364a', fg=ACCENT,
+                           padx=6, pady=2)
+            lbl.pack(side=tk.LEFT, padx=2)
+
+        # ===== 提示 =====
+        tk.Label(main, text="先在一台电脑启动服务器，再启动客户端连接",
+                 font=(FONT, 9), bg=BG, fg=TEXT_SEC).pack(pady=(0, 10))
+
+        # ===== 按钮 =====
+        btn_frame = tk.Frame(main, bg=BG)
+        btn_frame.pack(fill=tk.X)
+
+        def make_btn(text, cmd, color, hover=''):
+            btn = tk.Button(btn_frame, text=text, command=cmd,
+                            font=(FONT, 11, 'bold'), anchor='center',
+                            bg=color, fg='white', activebackground=hover or color,
+                            relief=tk.FLAT, bd=0, height=2,
+                            cursor='hand2')
+            btn.pack(fill=tk.X, pady=4)
+            return btn
+
+        self.btn_server = make_btn(
+            '🖥  启动服务器                          ',
+            self._start_server, ACCENT, ACCENT_HOVER)
+
+        self.btn_client = make_btn(
+            '💬  启动客户端                           ',
+            self._start_client, GREEN, '#5cb860')
+
+        self.btn_both = make_btn(
+            '🚀  一键启动（服务器 + 客户端）       ',
+            self._start_both, ORANGE, '#ffb74d')
+
+        # ===== 状态 =====
+        status_frame = tk.Frame(main, bg=BG, height=40)
+        status_frame.pack(fill=tk.X, pady=(8, 0))
+        status_frame.pack_propagate(False)
+
+        self.lbl_status = tk.Label(
+            status_frame, text="就绪 - 请选择启动模式",
+            font=(FONT, 9), bg=BG, fg=TEXT_SEC)
+        self.lbl_status.pack(side=tk.LEFT)
+
+        # ===== 底部按钮 =====
+        bottom = tk.Frame(self.root, bg=BG)
+        bottom.pack(fill=tk.X, padx=20, pady=(0, 16))
+
+        tk.Button(bottom, text="❌ 退出", command=self._on_close,
+                  font=(FONT, 10), bg=BG_BTN, fg=TEXT_SEC,
+                  activebackground='#3a4a5a', activeforeground=TEXT,
+                  relief=tk.FLAT, bd=0, padx=20, pady=6,
+                  cursor='hand2').pack(side=tk.RIGHT)
+
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    # ==================== 启动逻辑 ====================
 
         # 按钮区域
         btn_frame = tk.Frame(self.root, bg='#1e1e1e')

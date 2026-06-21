@@ -16,6 +16,8 @@ import socket
 import threading
 import struct
 import time
+import tkinter as tk
+from tkinter import scrolledtext
 from config import (
     SERVER_HOST, SERVER_PORT, MAX_CONNECTIONS, BUFFER_SIZE
 )
@@ -29,6 +31,7 @@ class ChatServer:
         self.port = port
         self.server_socket = None
         self.running = False
+        self._gui = None  # GUI 引用（可选）
 
         # 在线客户端: {socket: {socket, addr, username, room}}
         self.clients = {}
@@ -39,6 +42,38 @@ class ChatServer:
         # 线程锁
         self.clients_lock = threading.Lock()
         self.rooms_lock = threading.Lock()
+
+    def _gui_log(self, msg, tag='info'):
+        if self._gui:
+            self._gui.log(msg, tag)
+
+    def _update_gui_users(self):
+        """更新 GUI 在线用户列表"""
+        if not self._gui:
+            return
+        gui = self._gui
+        with self.clients_lock:
+            usernames = [info['username'] for info in self.clients.values()]
+            rooms_info = {}
+            with self.rooms_lock:
+                for rn, members in self.rooms.items():
+                    rooms_info[rn] = len(members)
+
+        def _do():
+            gui.online_count.config(text=f"{len(usernames)} 人在线")
+            gui.users_listbox.delete(0, tk.END)
+            for u in sorted(usernames):
+                gui.users_listbox.insert(tk.END, f"🟢 {u}")
+            if rooms_info:
+                txt = ' | '.join(f"{rn}({n}人)" for rn, n in rooms_info.items())
+                gui.rooms_label.config(text=txt, fg='#4caf50')
+            else:
+                gui.rooms_label.config(text="无活跃房间", fg='#868e96')
+
+        if threading.current_thread() is threading.main_thread():
+            _do()
+        else:
+            self._gui.root.after(0, _do)
 
     # ==================== 启动与停止 ====================
 
@@ -130,6 +165,8 @@ class ChatServer:
                 }
 
             print(f"[+] {username} 上线 ({client_addr[0]}:{client_addr[1]}) [{len(self.clients)}人在线]")
+            self._gui_log(f"🟢 {username} 上线", 'conn')
+            self._update_gui_users()
 
             # 欢迎消息
             self._send_text(client_socket,
@@ -179,6 +216,7 @@ class ChatServer:
             pass
         except Exception as e:
             print(f"[!] {username} 处理异常: {e}")
+            self._gui_log(f"⚠ {username} 异常断开: {e}", 'warn')
         finally:
             # ---- 阶段3: 离线清理 ----
             self._handle_disconnect(client_socket, username)
@@ -212,6 +250,7 @@ class ChatServer:
         """公共频道发言"""
         formatted = f"[公共] {username}: {message}"
         print(f"[公共] {formatted}")
+        self._gui_log(f"💬 {formatted}", 'info')
         self._broadcast(formatted, exclude=client_socket)
 
     # ==================== 命令实现 ====================
@@ -273,6 +312,7 @@ class ChatServer:
 
         self._send_text(sock, f"[系统] 聊天室 '{room_name}' 创建成功！使用 /join {room_name} 加入")
         print(f"[房间] {username} 创建了聊天室 '{room_name}'")
+        self._gui_log(f"🏠 {username} 创建了聊天室 '{room_name}'", 'info')
 
     def _cmd_join_room(self, sock, args, username):
         """加入聊天室: /join 房间名"""
@@ -402,10 +442,12 @@ class ChatServer:
             self._send_text(sender_socket, f"[文件] 已发送 '{filename}' ({file_size}B) 给 {target_name}")
             self._send_text(target_socket, f"[文件] 收到来自 {sender_name} 的文件 '{filename}' ({file_size}B)")
 
+            self._gui_log(f"📁 {sender_name} -> {target_name}: {filename} ({file_size}B)", 'info')
             print(f"[文件] {sender_name} -> {target_name}: {filename} ({file_size}B)")
 
         except Exception as e:
             print(f"[!] 文件传输错误: {e}")
+            self._gui_log(f"文件传输错误: {e}", 'err')
             self._send_text(sender_socket, f"[系统] 文件传输失败: {e}")
 
     # ==================== 辅助方法 ====================
@@ -463,15 +505,209 @@ class ChatServer:
             self._broadcast(f"[系统] {username} 离开了聊天室！")
 
             print(f"[-] {username} 下线 [{len(self.clients)}人在线]")
-
+            self._gui_log(f"🔴 {username} 下线", 'conn')
+            self._update_gui_users()
         try:
             client_socket.close()
         except Exception:
             pass
 
 
+# ==================== 服务器 GUI 仪表盘 ====================
+
+class ServerGUI:
+    """Telegram 风格服务器 GUI 仪表盘"""
+    FONT = 'Segoe UI'
+    BG = '#17212b'
+    HEADER = ['#1a3a5c', '#1d3d60', '#204064', '#234368', '#26466c']
+    ACCENT = '#2ea6ff'
+
+    def __init__(self):
+        self.server = None
+        self.running = False
+
+        self.root = tk.Tk()
+        self.root.title("TeleChat 服务器")
+        self.root.geometry("750x580")
+        self.root.minsize(600, 450)
+        self.root.configure(bg=self.BG)
+        try:
+            self.root.attributes('-alpha', 0.98)
+        except Exception:
+            pass
+
+        self._build_ui()
+
+    def _gradient_header(self, parent, height=44, texts=None):
+        """渐变标题栏"""
+        c = tk.Canvas(parent, height=height, highlightthickness=0, bg=self.HEADER[0])
+        c.pack(fill=tk.X)
+        for i, color in enumerate(self.HEADER):
+            y = i * (height // 5)
+            c.create_rectangle(0, y, 999, y + height // 5 + 1, fill=color, outline='')
+        if texts:
+            c.create_text(14, height // 2, anchor='w', text=texts[0],
+                          fill='white', font=(self.FONT, 12, 'bold'))
+            if len(texts) > 1:
+                c.create_text(736, height // 2, anchor='e', text=texts[1],
+                              fill='#7eb8da', font=(self.FONT, 9))
+        return c
+
+    def _build_ui(self):
+        # 标题栏
+        self._gradient_header(self.root, 44, ("🖥 TeleChat 服务器", "未启动"))
+
+        # 主内容区分左右
+        main = tk.Frame(self.root, bg=self.BG)
+        main.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
+
+        # ===== 左：控制 + 日志 =====
+        left = tk.Frame(main, bg=self.BG)
+        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        # 控制栏
+        ctrl = tk.Frame(left, bg='#1c2a3a', height=44)
+        ctrl.pack(fill=tk.X, pady=(0, 4))
+        ctrl.pack_propagate(False)
+        tk.Frame(ctrl, bg='#2d4154', height=1).pack(fill=tk.X)
+
+        self.btn_start = tk.Button(
+            ctrl, text="▶ 启动服务器", command=self._toggle_server,
+            font=(self.FONT, 10), bg=self.ACCENT, fg='white',
+            activebackground='#3cb4ff', relief=tk.FLAT, bd=0, padx=14, pady=5,
+            cursor='hand2')
+        self.btn_start.pack(side=tk.LEFT, padx=8, pady=4)
+
+        self.lbl_port = tk.Label(
+            ctrl, text="端口: 9999", font=(self.FONT, 9),
+            bg='#1c2a3a', fg='#868e96')
+        self.lbl_port.pack(side=tk.LEFT, padx=8)
+
+        self.lbl_status = tk.Label(
+            ctrl, text="💤 已停止", font=(self.FONT, 9),
+            bg='#1c2a3a', fg='#ef5350')
+        self.lbl_status.pack(side=tk.RIGHT, padx=10)
+
+        # 日志区
+        log_frame = tk.Frame(left, bg=self.BG)
+        log_frame.pack(fill=tk.BOTH, expand=True)
+
+        tk.Label(log_frame, text="服务器日志", font=(self.FONT, 9, 'bold'),
+                 bg=self.BG, fg=self.ACCENT).pack(anchor=tk.W, pady=(0, 3))
+
+        self.log_box = scrolledtext.ScrolledText(
+            log_frame, wrap=tk.WORD, state='disabled',
+            font=('Consolas', 10), bg='#0f0f0f', fg='#e9e9e9',
+            relief=tk.FLAT, selectbackground='#2b5278')
+        self.log_box.pack(fill=tk.BOTH, expand=True)
+
+        self.log_box.tag_config('info', foreground='#e9e9e9')
+        self.log_box.tag_config('ok', foreground='#4caf50')
+        self.log_box.tag_config('warn', foreground='#ff9800')
+        self.log_box.tag_config('err', foreground='#ef5350')
+        self.log_box.tag_config('conn', foreground='#2ea6ff')
+
+        # ===== 右：在线用户 =====
+        right = tk.Frame(main, bg='#1c2a3a', width=200)
+        right.pack(side=tk.RIGHT, fill=tk.Y, padx=(4, 0))
+        right.pack_propagate(False)
+
+        tk.Label(right, text="👥 在线用户", font=(self.FONT, 9, 'bold'),
+                 bg='#1c2a3a', fg=self.ACCENT).pack(pady=(8, 4))
+
+        self.online_count = tk.Label(right, text="0 人在线", font=(self.FONT, 8),
+                                     bg='#1c2a3a', fg='#4caf50')
+        self.online_count.pack()
+
+        self.users_listbox = tk.Listbox(
+            right, font=(self.FONT, 9), bg='#0f0f0f', fg='#e9e9e9',
+            relief=tk.FLAT, selectbackground=self.ACCENT,
+            selectforeground='white', activestyle='none'
+        )
+        self.users_listbox.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
+
+        # 聊天室信息
+        tk.Label(right, text="🏠 聊天室", font=(self.FONT, 9, 'bold'),
+                 bg='#1c2a3a', fg='#4caf50').pack(pady=(4, 2))
+        self.rooms_label = tk.Label(right, text="无活跃房间", font=(self.FONT, 8),
+                                    bg='#1c2a3a', fg='#868e96')
+        self.rooms_label.pack(pady=(0, 6))
+
+        # 状态栏
+        self.status_bar = tk.Label(
+            self.root, text="就绪 - 点击「启动服务器」开始", anchor=tk.W,
+            bg='#0f0f0f', fg='#868e96', font=(self.FONT, 8), padx=14, pady=4
+        )
+        self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def log(self, msg, tag='info'):
+        """线程安全日志"""
+        def _do():
+            self.log_box.config(state='normal')
+            import time as _t
+            ts = _t.strftime('%H:%M:%S')
+            self.log_box.insert(tk.END, f'[{ts}] {msg}\n', tag)
+            self.log_box.see(tk.END)
+            self.log_box.config(state='disabled')
+        if threading.current_thread() is threading.main_thread():
+            _do()
+        else:
+            self.root.after(0, _do)
+
+    def _toggle_server(self):
+        if not self.running:
+            self._start()
+        else:
+            self._stop()
+
+    def _start(self):
+        self.server = ChatServer()
+        self.server._gui = self
+        self.running = True
+        self.btn_start.config(text='⏹ 停止服务器', bg='#ef5350')
+        self.lbl_status.config(text='🟢 运行中', fg='#4caf50')
+        self.status_bar.config(text='服务器正在监听端口 9999...')
+
+        def _run():
+            try:
+                self.server.start()
+            except Exception as e:
+                self.log(f'服务器错误: {e}', 'err')
+
+        threading.Thread(target=_run, daemon=True).start()
+        self.log('🟢 服务器已启动', 'ok')
+        self.log(f'  监听 0.0.0.0:9999', 'info')
+
+    def _stop(self):
+        if self.server:
+            self.server.running = False
+            if self.server.server_socket:
+                try:
+                    self.server.server_socket.close()
+                except Exception:
+                    pass
+            self.server = None
+        self.running = False
+        self.btn_start.config(text='▶ 启动服务器', bg=self.ACCENT)
+        self.lbl_status.config(text='💤 已停止', fg='#ef5350')
+        self.status_bar.config(text='服务器已停止')
+        self.log('🔴 服务器已停止', 'err')
+
+    def _on_close(self):
+        self._stop()
+        self.root.destroy()
+
+    def run(self):
+        self.root.mainloop()
+
+
 # ==================== 入口 ====================
 
 if __name__ == '__main__':
-    server = ChatServer()
-    server.start()
+    if '--gui' in sys.argv or getattr(sys, 'frozen', False):
+        ServerGUI().run()
+    else:
+        server = ChatServer()
+        server.start()
