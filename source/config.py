@@ -1,11 +1,10 @@
 """
 统一聊天系统 - 配置模块
-整合所有四个步骤的功能配置
+Telegram 风格主题
 """
 
 import os
 import sys
-import platform
 
 # ==================== 平台检测 ====================
 IS_MAC = sys.platform == 'darwin'
@@ -14,20 +13,17 @@ IS_LINUX = sys.platform.startswith('linux')
 
 # ==================== 跨平台字体 ====================
 if IS_MAC:
-    SYSTEM_FONT = 'SF Pro Text'
-    CJK_FONT = 'PingFang SC'
+    FONT = 'SF Pro Text'
 elif IS_WIN:
-    SYSTEM_FONT = 'Microsoft YaHei'
-    CJK_FONT = 'Microsoft YaHei'
+    FONT = 'Segoe UI'
 else:
-    SYSTEM_FONT = 'DejaVu Sans'
-    CJK_FONT = 'Noto Sans CJK SC'
+    FONT = 'DejaVu Sans'
 
 # ==================== 服务器配置 ====================
 SERVER_HOST = '0.0.0.0'
 SERVER_PORT = 9999
 MAX_CONNECTIONS = 50
-BUFFER_SIZE = 65536  # 64KB
+BUFFER_SIZE = 65536
 
 # ==================== 客户端配置 ====================
 DEFAULT_SERVER_IP = '127.0.0.1'
@@ -35,21 +31,57 @@ DEFAULT_SERVER_PORT = 9999
 
 # ==================== 文件传输配置 ====================
 DOWNLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'downloads')
-MAX_FILE_SIZE = 100 * 1024 * 1024  # 100MB
+MAX_FILE_SIZE = 100 * 1024 * 1024
 
-# ==================== 主题配置 ====================
+# ==================== Telegram 风格主题 ====================
 THEME = {
-    'bg_dark': '#1e1e1e',
-    'bg_input': '#2d2d2d',
-    'fg_primary': '#d4d4d4',
-    'fg_system': '#569cd6',
-    'fg_private': '#ce9178',
-    'fg_room': '#6a9955',
-    'fg_self': '#4ec9b0',
-    'fg_file': '#c586c0',
-    'fg_error': '#f44747',
-    'font_family': SYSTEM_FONT,
-    'font_size': 10,
+    # 主背景
+    'bg_main': '#0f0f0f',
+    'bg_chat': '#17212b',         # Telegram 聊天区深蓝黑
+    'bg_sidebar': '#1a1a2e',
+    'bg_input_bar': '#1c2a3a',
+
+    # 气泡
+    'bubble_self': '#2b5278',     # 自己消息：Telegram 蓝
+    'bubble_other': '#182533',    # 他人消息：深色气泡
+    'bubble_system': '#1a2a3a',
+
+    # 文字
+    'text_primary': '#e9e9e9',
+    'text_secondary': '#868e96',
+    'text_self': '#ffffff',
+    'text_other': '#e9e9e9',
+
+    # 标签色
+    'accent': '#2ea6ff',          # Telegram 蓝
+    'accent_hover': '#3cb4ff',
+    'green': '#4caf50',
+    'red': '#ef5350',
+    'orange': '#ff9800',
+    'purple': '#ab47bc',
+    'yellow': '#ffd54f',
+    'cyan': '#26c6da',
+
+    # 系统消息色
+    'color_system': '#6c7883',
+    'color_private': '#ab47bc',
+    'color_room': '#4caf50',
+    'color_self': '#2ea6ff',
+    'color_file': '#ff9800',
+    'color_error': '#ef5350',
+
+    # 输入区
+    'input_bg': '#1c2a3a',
+    'input_fg': '#e9e9e9',
+    'input_border': '#2d4154',
+
+    # 字体
+    'font': FONT,
+    'font_size': 11,
+    'font_small': 9,
+
+    # 圆角
+    'radius': 8,
 }
 
 # ==================== 表情包 ====================

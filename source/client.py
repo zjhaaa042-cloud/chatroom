@@ -46,139 +46,170 @@ class ChatClient:
     # ==================== GUI 构建 ====================
 
     def _build_gui(self):
-        """构建主界面"""
+        """构建 Telegram 风格主界面"""
         self.root = tk.Tk()
         self.root.title("局域网即时聊天系统")
         self.root.geometry("850x700")
         self.root.minsize(600, 450)
-        self.root.configure(bg=THEME['bg_dark'])
+        self.root.configure(bg=THEME['bg_main'])
+        # 毛玻璃基础：窗口半透明（Windows 10+ 支持）
+        try:
+            self.root.attributes('-alpha', 0.98)
+        except Exception:
+            pass
 
-        # 样式
-        style = ttk.Style()
-        style.theme_use('clam')
-
-        # ---------- 顶部：标题栏 ----------
-        title_bar = tk.Frame(self.root, bg='#007acc', height=36)
-        title_bar.pack(fill=tk.X)
-        title_bar.pack_propagate(False)
+        # ====== 渐变标题栏 ======
+        header_h = 44
+        header = tk.Canvas(self.root, height=header_h, bg=THEME['bg_main'],
+                           highlightthickness=0)
+        header.pack(fill=tk.X)
+        # 模拟渐变：叠加多层半透明矩形
+        for i, color in enumerate(['#1a3a5c', '#1d3d60', '#204064', '#234368', '#26466c']):
+            y = i * (header_h // 5)
+            header.create_rectangle(0, y, 999, y + header_h // 5 + 1,
+                                    fill=color, outline='')
 
         self.lbl_title = tk.Label(
-            title_bar, text="🟡 未连接",
-            bg='#007acc', fg='white',
-            font=(THEME['font_family'], 11, 'bold')
+            header, text="🟡 未连接", bg='#234368', fg='white',
+            font=(THEME['font'], 12, 'bold')
         )
-        self.lbl_title.pack(side=tk.LEFT, padx=12, pady=6)
+        header.create_window(12, header_h // 2, anchor='w', window=self.lbl_title)
 
         self.lbl_online = tk.Label(
-            title_bar, text="",
-            bg='#007acc', fg='#b8d8f0',
-            font=(THEME['font_family'], 9)
+            header, text='', bg='#234368', fg='#7eb8da',
+            font=(THEME['font'], THEME['font_small'])
         )
-        self.lbl_online.pack(side=tk.RIGHT, padx=12, pady=6)
+        header.create_window(838, header_h // 2, anchor='e', window=self.lbl_online)
 
-        # ---------- 主内容区 ----------
-        main = tk.Frame(self.root, bg=THEME['bg_dark'])
-        main.pack(fill=tk.BOTH, expand=True, padx=6, pady=(6, 0))
-
-        # ---- 聊天显示区 ----
-        chat_frame = tk.LabelFrame(
-            main, text=" 消息记录 ", font=(THEME['font_family'], 9),
-            fg=THEME['fg_system'], bg=THEME['bg_dark'],
-        )
-        chat_frame.pack(fill=tk.BOTH, expand=True)
-
+        # ====== 聊天区 ======
         self.chat_box = scrolledtext.ScrolledText(
-            chat_frame, wrap=tk.WORD, state='disabled',
-            font=(THEME['font_family'], THEME['font_size']),
-            bg=THEME['bg_dark'], fg=THEME['fg_primary'],
+            self.root, wrap=tk.WORD, state='disabled',
+            font=(THEME['font'], THEME['font_size']),
+            bg=THEME['bg_chat'], fg=THEME['text_primary'],
             insertbackground='white', relief=tk.FLAT,
-            selectbackground='#264f78'
+            selectbackground='#2b5278',
+            padx=14, pady=10, spacing2=4, spacing3=4
         )
-        self.chat_box.pack(fill=tk.BOTH, expand=True, padx=3, pady=3)
+        self.chat_box.pack(fill=tk.BOTH, expand=True, padx=0, pady=0)
 
-        # 消息标签样式
-        self.chat_box.tag_config('time',    foreground='#6a6a6a', font=(THEME['font_family'], 8))
-        self.chat_box.tag_config('system',  foreground=THEME['fg_system'], font=(THEME['font_family'], 9, 'italic'))
-        self.chat_box.tag_config('public',  foreground=THEME['fg_primary'])
-        self.chat_box.tag_config('private', foreground=THEME['fg_private'])
-        self.chat_box.tag_config('room',    foreground=THEME['fg_room'])
-        self.chat_box.tag_config('self',    foreground=THEME['fg_self'])
-        self.chat_box.tag_config('file',    foreground=THEME['fg_file'])
-        self.chat_box.tag_config('error',   foreground=THEME['fg_error'])
+        # ---- 标签样式（气泡效果通过前后空格 + 颜色模拟）----
+        self.chat_box.tag_config('time',    foreground='#5a6b7a',
+                                 font=(THEME['font'], 8))
+        self.chat_box.tag_config('system',  foreground=THEME['color_system'],
+                                 font=(THEME['font'], THEME['font_small']),
+                                 justify='center', spacing1=6, spacing3=6)
+        self.chat_box.tag_config('public',  foreground=THEME['text_primary'],
+                                 lmargin1=8, lmargin2=8, rmargin=120,
+                                 spacing1=2, spacing3=2)
+        self.chat_box.tag_config('private', foreground='#e1bee7',
+                                 lmargin1=8, lmargin2=8, rmargin=120,
+                                 spacing1=2, spacing3=2)
+        self.chat_box.tag_config('room',    foreground='#a5d6a7',
+                                 lmargin1=8, lmargin2=8, rmargin=120,
+                                 spacing1=2, spacing3=2)
+        self.chat_box.tag_config('file',    foreground=THEME['color_file'],
+                                 lmargin1=8, lmargin2=8, rmargin=120,
+                                 spacing1=2, spacing3=2)
+        self.chat_box.tag_config('error',   foreground=THEME['color_error'],
+                                 lmargin1=8, lmargin2=8, rmargin=120,
+                                 spacing1=2, spacing3=2)
+        # 自己消息：右对齐，蓝色背景感
+        self.chat_box.tag_config('self', foreground='#bdd6ee',
+                                 lmargin1=120, rmargin=8,
+                                 spacing1=2, spacing3=2)
 
-        # ---- 工具栏 ----
-        toolbar = tk.Frame(main, bg=THEME['bg_dark'], height=38)
-        toolbar.pack(fill=tk.X, pady=(4, 2))
-        toolbar.pack_propagate(False)
+        # ====== 工具栏（精致按钮） ======
+        toolbar_bg = tk.Frame(self.root, bg=THEME['bg_input_bar'], height=42)
+        toolbar_bg.pack(fill=tk.X, padx=0, pady=0)
+        toolbar_bg.pack_propagate(False)
 
-        btn_style = {'font': (THEME['font_family'], 9), 'padx': 8, 'pady': 3}
+        tbar = tk.Frame(toolbar_bg, bg=THEME['bg_input_bar'])
+        tbar.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
 
-        self.btn_emoji = tk.Button(toolbar, text="😀 表情", command=self._open_emoji, **btn_style)
-        self.btn_emoji.pack(side=tk.LEFT, padx=2)
+        btns = [
+            ('😀 表情', self._open_emoji),
+            ('📎 文件', self._send_file),
+            ('👥 在线', self._show_users),
+            ('💡 帮助', self._show_help),
+            ('🗑 清屏', self._clear_chat),
+        ]
+        self.toolbar_btns = {}
+        for text, cmd in btns:
+            btn = tk.Button(tbar, text=text, command=cmd,
+                            font=(THEME['font'], THEME['font_small']),
+                            bg=THEME['bg_input_bar'], fg=THEME['accent'],
+                            activebackground='#25364a', activeforeground='#5cc0ff',
+                            relief=tk.FLAT, bd=0, padx=10, pady=4,
+                            cursor='hand2')
+            btn.pack(side=tk.LEFT, padx=2)
+            self.toolbar_btns[text] = btn
 
-        self.btn_file = tk.Button(toolbar, text="📁 发文件", command=self._send_file, **btn_style)
-        self.btn_file.pack(side=tk.LEFT, padx=2)
+            # 悬停变色
+            def on_enter(e, b=btn, c='#25364a'):
+                b.config(bg=c)
+            def on_leave(e, b=btn):
+                b.config(bg=THEME['bg_input_bar'])
+            btn.bind('<Enter>', on_enter)
+            btn.bind('<Leave>', on_leave)
 
-        self.btn_users = tk.Button(toolbar, text="👥 在线用户", command=self._show_users, **btn_style)
-        self.btn_users.pack(side=tk.LEFT, padx=2)
+        # ====== 分隔线 ======
+        tk.Frame(self.root, bg=THEME['input_border'], height=1).pack(fill=tk.X)
 
-        self.btn_help = tk.Button(toolbar, text="❓ 帮助", command=self._show_help, **btn_style)
-        self.btn_help.pack(side=tk.LEFT, padx=2)
+        # ====== 输入区（圆角风格） ======
+        input_frame = tk.Frame(self.root, bg=THEME['bg_input_bar'])
+        input_frame.pack(fill=tk.X, ipady=6)
 
-        self.btn_clear = tk.Button(toolbar, text="🗑 清屏", command=self._clear_chat, **btn_style)
-        self.btn_clear.pack(side=tk.LEFT, padx=2)
-
-        # 分隔线
-        tk.Frame(main, bg='#3e3e3e', height=1).pack(fill=tk.X)
-
-        # ---------- 输入区 ----------
-        input_frame = tk.Frame(main, bg=THEME['bg_dark'])
-        input_frame.pack(fill=tk.X, pady=(4, 6))
+        input_inner = tk.Frame(input_frame, bg=THEME['bg_input_bar'])
+        input_inner.pack(fill=tk.X, padx=12, pady=(8, 4))
 
         self.input_box = tk.Text(
-            input_frame, height=3,
-            font=(THEME['font_family'], THEME['font_size']),
-            bg=THEME['bg_input'], fg=THEME['fg_primary'],
-            insertbackground='white', wrap=tk.WORD,
-            relief=tk.FLAT, padx=8, pady=6
+            input_inner, height=3,
+            font=(THEME['font'], THEME['font_size']),
+            bg=THEME['input_bg'], fg=THEME['input_fg'],
+            insertbackground=THEME['accent'], wrap=tk.WORD,
+            relief=tk.FLAT, padx=12, pady=8,
+            selectbackground='#2b5278'
         )
-        self.input_box.pack(fill=tk.X, side=tk.LEFT, expand=True, padx=(0, 6))
+        self.input_box.pack(fill=tk.X, side=tk.LEFT, expand=True, padx=(0, 8))
 
-        # 回车绑定
         self.input_box.bind('<Return>', self._on_enter)
         self.input_box.bind('<Shift-Return>', self._on_shift_enter)
 
         send_btn = tk.Button(
-            input_frame, text="发送 ⏎", command=self._send_text,
-            width=10, font=(THEME['font_family'], 10, 'bold'),
-            bg='#007acc', fg='white', activebackground='#005a9e',
-            relief=tk.FLAT, cursor='hand2'
+            input_inner, text='➤', command=self._send_text,
+            width=3, font=(THEME['font'], 14, 'bold'),
+            bg=THEME['accent'], fg='white',
+            activebackground=THEME['accent_hover'], activeforeground='white',
+            relief=tk.FLAT, cursor='hand2', bd=0, padx=8
         )
         send_btn.pack(side=tk.RIGHT, fill=tk.Y)
 
-        # ---------- 状态栏 ----------
-        self.status_var = tk.StringVar(value="准备连接...")
+        # ====== 状态栏 ======
+        self.status_var = tk.StringVar(value='准备连接...')
         status = tk.Label(
             self.root, textvariable=self.status_var,
-            anchor=tk.W, bg='#007acc', fg='white',
-            font=(THEME['font_family'], 9), padx=10, pady=3
+            anchor=tk.W, bg=THEME['bg_main'], fg=THEME['text_secondary'],
+            font=(THEME['font'], 8), padx=14, pady=4
         )
         status.pack(side=tk.BOTTOM, fill=tk.X)
 
-        # 窗口关闭
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     # ==================== 登录对话框 ====================
 
     def _show_login(self):
-        """显示登录对话框（IP/端口分离 + 自动搜索）"""
+        """登录对话框 - Telegram 暗色风格"""
         dlg = tk.Toplevel(self.root)
         dlg.title("登录")
-        dlg.geometry("420x400")
+        dlg.geometry("420x420")
         dlg.resizable(False, False)
         dlg.transient(self.root)
-        dlg.grab_set()
-        dlg.configure(bg='#f0f0f0')
+        dlg.configure(bg=THEME['bg_chat'])
+        # 毛玻璃：深色半透明叠加主窗口
+        try:
+            dlg.attributes('-alpha', 0.96)
+        except Exception:
+            pass
 
         # 居中
         dlg.update_idletasks()
@@ -186,78 +217,98 @@ class ChatClient:
         rx, ry = self.root.winfo_x(), self.root.winfo_y()
         rw, rh = self.root.winfo_width(), self.root.winfo_height()
         dx = rx + (rw - 420) // 2
-        dy = ry + (rh - 400) // 2
+        dy = ry + (rh - 420) // 2
         dlg.geometry(f"+{dx}+{dy}")
 
-        tk.Label(dlg, text="💬 局域网即时聊天系统",
-                 font=(THEME['font_family'], 14, 'bold'), bg='#f0f0f0').pack(pady=(20, 10))
+        # 标题
+        tk.Label(dlg, text="💬 TeleChat",
+                 font=(THEME['font'], 16, 'bold'),
+                 bg=THEME['bg_chat'], fg=THEME['accent']).pack(pady=(22, 8))
+
+        tk.Label(dlg, text="局域网即时聊天系统",
+                 font=(THEME['font'], THEME['font_small']),
+                 bg=THEME['bg_chat'], fg=THEME['text_secondary']).pack(pady=(0, 12))
+
+        # 输入行样式
+        input_bg = THEME['input_bg']
+        input_fg = THEME['text_primary']
+        label_fg = THEME['text_secondary']
 
         # ---- 用户名 ----
-        f1 = tk.Frame(dlg, bg='#f0f0f0')
-        f1.pack(pady=4, fill=tk.X, padx=50)
-        tk.Label(f1, text="用户名：", font=(THEME['font_family'], 10), bg='#f0f0f0').pack(side=tk.LEFT)
+        f1 = tk.Frame(dlg, bg=THEME['bg_chat'])
+        f1.pack(pady=5, fill=tk.X, padx=50)
+        tk.Label(f1, text="用户名", font=(THEME['font'], THEME['font_small']),
+                 bg=THEME['bg_chat'], fg=label_fg).pack(anchor=tk.W)
         self.var_username = tk.StringVar()
-        e1 = tk.Entry(f1, textvariable=self.var_username, font=(THEME['font_family'], 10), width=20)
-        e1.pack(side=tk.LEFT, padx=4)
+        e1 = tk.Entry(f1, textvariable=self.var_username, font=(THEME['font'], 11),
+                      bg=input_bg, fg=input_fg, insertbackground=THEME['accent'],
+                      relief=tk.FLAT, bd=0, width=30)
+        e1.pack(fill=tk.X, ipady=6, pady=(2, 0))
         e1.focus_set()
+        tk.Frame(f1, bg=THEME['input_border'], height=1).pack(fill=tk.X)
 
-        # ---- 服务器 IP ----
-        f2 = tk.Frame(dlg, bg='#f0f0f0')
-        f2.pack(pady=4, fill=tk.X, padx=50)
-        tk.Label(f2, text="IP 地址：", font=(THEME['font_family'], 10), bg='#f0f0f0').pack(side=tk.LEFT)
+        # ---- IP ----
+        f2 = tk.Frame(dlg, bg=THEME['bg_chat'])
+        f2.pack(pady=5, fill=tk.X, padx=50)
+        tk.Label(f2, text="IP 地址", font=(THEME['font'], THEME['font_small']),
+                 bg=THEME['bg_chat'], fg=label_fg).pack(anchor=tk.W)
         self.var_ip = tk.StringVar(value=DEFAULT_SERVER_IP)
-        e2 = tk.Entry(f2, textvariable=self.var_ip, font=(THEME['font_family'], 10), width=20)
-        e2.pack(side=tk.LEFT, padx=4)
+        e2 = tk.Entry(f2, textvariable=self.var_ip, font=(THEME['font'], 11),
+                      bg=input_bg, fg=input_fg, insertbackground=THEME['accent'],
+                      relief=tk.FLAT, bd=0, width=30)
+        e2.pack(fill=tk.X, ipady=6, pady=(2, 0))
+        tk.Frame(f2, bg=THEME['input_border'], height=1).pack(fill=tk.X)
 
         # ---- 端口 ----
-        f3 = tk.Frame(dlg, bg='#f0f0f0')
-        f3.pack(pady=4, fill=tk.X, padx=50)
-        tk.Label(f3, text="端  口：", font=(THEME['font_family'], 10), bg='#f0f0f0').pack(side=tk.LEFT)
+        f3 = tk.Frame(dlg, bg=THEME['bg_chat'])
+        f3.pack(pady=5, fill=tk.X, padx=50)
+        tk.Label(f3, text="端口", font=(THEME['font'], THEME['font_small']),
+                 bg=THEME['bg_chat'], fg=label_fg).pack(anchor=tk.W)
         self.var_port = tk.StringVar(value=str(DEFAULT_SERVER_PORT))
-        e3 = tk.Entry(f3, textvariable=self.var_port, font=(THEME['font_family'], 10), width=10)
-        e3.pack(side=tk.LEFT, padx=4)
+        e3 = tk.Entry(f3, textvariable=self.var_port, font=(THEME['font'], 11),
+                      bg=input_bg, fg=input_fg, insertbackground=THEME['accent'],
+                      relief=tk.FLAT, bd=0, width=10)
+        e3.pack(fill=tk.X, ipady=6, pady=(2, 0))
+        tk.Frame(f3, bg=THEME['input_border'], height=1).pack(fill=tk.X)
 
-        # ---- 搜索按钮 ----
-        search_frame = tk.Frame(dlg, bg='#f0f0f0')
+        # ---- 搜索 ----
+        search_frame = tk.Frame(dlg, bg=THEME['bg_chat'])
         search_frame.pack(pady=(10, 2), fill=tk.X, padx=50)
 
         self.btn_scan = tk.Button(
             search_frame, text="🔍 自动搜索局域网聊天室",
             command=lambda: self._scan_network(dlg),
-            font=(THEME['font_family'], 9),
-            bg='#388a34', fg='white',
-            activebackground='#4da649',
-            relief=tk.FLAT, cursor='hand2',
-            padx=10, pady=4
+            font=(THEME['font'], THEME['font_small']),
+            bg=THEME['accent'], fg='white',
+            activebackground=THEME['accent_hover'], activeforeground='white',
+            relief=tk.FLAT, cursor='hand2', padx=12, pady=5, bd=0
         )
         self.btn_scan.pack(side=tk.LEFT)
 
-        # ---- 搜索结果 ----
         self.lbl_scan_status = tk.Label(
-            dlg, text="", font=(THEME['font_family'], 8),
-            bg='#f0f0f0', fg='#808080'
+            dlg, text='', font=(THEME['font'], 8),
+            bg=THEME['bg_chat'], fg=THEME['text_secondary']
         )
         self.lbl_scan_status.pack()
 
-        # 搜索结果列表
-        list_frame = tk.Frame(dlg, bg='#f0f0f0')
+        # 搜索结果
+        list_frame = tk.Frame(dlg, bg=THEME['bg_chat'])
         list_frame.pack(pady=2, fill=tk.BOTH, expand=True, padx=50)
-        scrollbar = tk.Scrollbar(list_frame)
+        scrollbar = tk.Scrollbar(list_frame, bg=THEME['bg_input_bar'])
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         self.server_listbox = tk.Listbox(
-            list_frame, height=4,
-            font=(THEME['font_family'], 9),
-            yscrollcommand=scrollbar.set,
-            selectmode=tk.SINGLE,
-            bg='#ffffff', fg='#333333'
+            list_frame, height=4, font=(THEME['font'], THEME['font_small']),
+            yscrollcommand=scrollbar.set, selectmode=tk.SINGLE,
+            bg=input_bg, fg=input_fg, relief=tk.FLAT,
+            selectbackground=THEME['accent'], selectforeground='white'
         )
         self.server_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.config(command=self.server_listbox.yview)
         self.server_listbox.bind('<<ListboxSelect>>', self._on_server_select)
 
-        # ---- 登录按钮 ----
-        btn_frame = tk.Frame(dlg, bg='#f0f0f0')
-        btn_frame.pack(pady=(8, 15))
+        # ---- 按钮 ----
+        btn_frame = tk.Frame(dlg, bg=THEME['bg_chat'])
+        btn_frame.pack(pady=(10, 20))
 
         def do_login():
             name = self.var_username.get().strip()
@@ -273,20 +324,19 @@ class ChatClient:
             except ValueError:
                 messagebox.showwarning("提示", "端口号无效 (1-65535)", parent=dlg)
                 return
-
             self.username = name
             dlg.destroy()
             self._connect(ip, port)
 
         tk.Button(btn_frame, text="进入聊天", command=do_login,
-                  font=(THEME['font_family'], 10, 'bold'),
-                  bg='#007acc', fg='white', width=14, pady=4,
-                  relief=tk.FLAT, cursor='hand2').pack(side=tk.LEFT, padx=3)
+                  font=(THEME['font'], 11, 'bold'),
+                  bg=THEME['accent'], fg='white', width=14, pady=6,
+                  relief=tk.FLAT, cursor='hand2', bd=0).pack(side=tk.LEFT, padx=4)
 
         tk.Button(btn_frame, text="取消", command=self.root.destroy,
-                  font=(THEME['font_family'], 10),
-                  bg='#888', fg='white', width=8, pady=4,
-                  relief=tk.FLAT, cursor='hand2').pack(side=tk.LEFT, padx=3)
+                  font=(THEME['font'], 11),
+                  bg=THEME['input_bg'], fg=THEME['text_secondary'], width=8, pady=6,
+                  relief=tk.FLAT, cursor='hand2', bd=0).pack(side=tk.LEFT, padx=4)
 
         dlg.bind('<Return>', lambda e: do_login())
 
@@ -427,7 +477,7 @@ class ChatClient:
             self.socket.sendall(self.username.encode('utf-8'))
 
             # 更新界面
-            self.root.title(f"局域网即时聊天 - {self.username}")
+            self.root.title(f"TeleChat - {self.username}")
             self.lbl_title.config(text=f"🟢 {self.username}")
             self.status_var.set(f"已连接到 {host}:{port}")
 
@@ -541,48 +591,54 @@ class ChatClient:
         self.socket.sendall(f"/file {target}".encode('utf-8'))
 
     def _ask_target_user(self):
-        """非模态询问接收文件用户名"""
-        result = [None]  # 用列表捕获返回值
+        """发送文件对话框 - Telegram 暗色"""
+        result = [None]
 
         dlg = tk.Toplevel(self.root)
-        dlg.title("发送文件 - 可同时聊天")
-        dlg.geometry("340x160")
+        dlg.title("发送文件")
+        dlg.geometry("340x170")
         dlg.transient(self.root)
-        dlg.configure(bg='#f0f0f0')
+        dlg.configure(bg=THEME['bg_chat'])
         dlg.resizable(False, False)
+        try:
+            dlg.attributes('-alpha', 0.95)
+        except Exception:
+            pass
 
-        # 居中
         dlg.update_idletasks()
         rx, ry = self.root.winfo_x(), self.root.winfo_y()
         rw, rh = self.root.winfo_width(), self.root.winfo_height()
         dx = rx + (rw - 340) // 2
-        dy = ry + (rh - 160) // 2
+        dy = ry + (rh - 170) // 2
         dlg.geometry(f"+{dx}+{dy}")
 
-        tk.Label(dlg, text="接收文件的用户名:",
-                 font=(THEME['font_family'], 10), bg='#f0f0f0').pack(pady=(20, 8))
+        tk.Label(dlg, text="📎 接收文件的用户名",
+                 font=(THEME['font'], 11), bg=THEME['bg_chat'],
+                 fg=THEME['text_primary']).pack(pady=(22, 10))
 
         var_name = tk.StringVar()
         entry = tk.Entry(dlg, textvariable=var_name,
-                        font=(THEME['font_family'], 10), width=22)
-        entry.pack(pady=2)
+                        font=(THEME['font'], 11), width=24,
+                        bg=THEME['input_bg'], fg=THEME['text_primary'],
+                        insertbackground=THEME['accent'], relief=tk.FLAT, bd=0)
+        entry.pack(ipady=6, padx=30, pady=4)
         entry.focus_set()
+        tk.Frame(dlg, bg=THEME['input_border'], height=1).pack(fill=tk.X, padx=30)
 
         def confirm():
             result[0] = var_name.get().strip()
             dlg.destroy()
-
         def cancel():
             dlg.destroy()
 
-        btn_frame = tk.Frame(dlg, bg='#f0f0f0')
-        btn_frame.pack(pady=12)
-        tk.Button(btn_frame, text="确定", command=confirm,
-                  bg='#007acc', fg='white', width=8,
-                  font=(THEME['font_family'], 9)).pack(side=tk.LEFT, padx=5)
+        btn_frame = tk.Frame(dlg, bg=THEME['bg_chat'])
+        btn_frame.pack(pady=14)
+        tk.Button(btn_frame, text="发送", command=confirm,
+                  bg=THEME['accent'], fg='white', width=10, bd=0,
+                  font=(THEME['font'], 10)).pack(side=tk.LEFT, padx=4)
         tk.Button(btn_frame, text="取消", command=cancel,
-                  bg='#888', fg='white', width=8,
-                  font=(THEME['font_family'], 9)).pack(side=tk.LEFT, padx=5)
+                  bg=THEME['input_bg'], fg=THEME['text_secondary'], width=8, bd=0,
+                  font=(THEME['font'], 10)).pack(side=tk.LEFT, padx=4)
 
         dlg.bind('<Return>', lambda e: confirm())
         dlg.wait_window()
@@ -683,13 +739,13 @@ class ChatClient:
             if text.startswith('/pm '):
                 parts = text.split(maxsplit=2)
                 if len(parts) >= 3:
-                    self._display(f"[私聊] 你 -> {parts[1]}: {parts[2]}\n", 'private')
+                    self._display(f"你 → {parts[1]}: {parts[2]}\n", 'private')
             elif text.startswith('/room '):
                 parts = text.split(maxsplit=1)
                 if len(parts) >= 2:
-                    self._display(f"[房间] 你: {parts[1]}\n", 'room')
+                    self._display(f"你: {parts[1]}\n", 'room')
         else:
-            self._display(f"[公共] 你: {text}\n", 'self')
+            self._display(f"{text}\n", 'self')
 
         self.input_box.delete('1.0', tk.END)
 
@@ -706,24 +762,36 @@ class ChatClient:
     # ==================== 工具栏功能 ====================
 
     def _open_emoji(self):
-        """表情选择窗口（非模态，不影响聊天）"""
+        """表情选择窗口 - Telegram 暗色"""
         win = tk.Toplevel(self.root)
-        win.title("选择表情 - 可同时聊天")
-        win.geometry("320x240")
+        win.title("表情")
+        win.geometry("340x260")
         win.transient(self.root)
-        # 不调用 grab_set()，保持主窗口可操作
-        win.configure(bg='#f0f0f0')
+        win.configure(bg=THEME['bg_chat'])
+        try:
+            win.attributes('-alpha', 0.95)
+        except Exception:
+            pass
 
-        tk.Label(win, text="点击表情即可发送", font=(THEME['font_family'], 10),
-                 bg='#f0f0f0').pack(pady=8)
+        # 居中
+        win.update_idletasks()
+        rx, ry = self.root.winfo_x(), self.root.winfo_y()
+        rw, rh = self.root.winfo_width(), self.root.winfo_height()
+        dx = rx + (rw - 340) // 2
+        dy = ry + (rh - 260) // 2
+        win.geometry(f"+{dx}+{dy}")
 
-        grid = tk.Frame(win, bg='#f0f0f0')
-        grid.pack(padx=10, pady=5)
+        tk.Label(win, text="点击发送表情", font=(THEME['font'], THEME['font_small']),
+                 bg=THEME['bg_chat'], fg=THEME['text_secondary']).pack(pady=10)
+
+        grid = tk.Frame(win, bg=THEME['bg_chat'])
+        grid.pack(padx=12, pady=5)
 
         for i, emoji in enumerate(EMOJI_LIST):
             row, col = divmod(i, 6)
-            btn = tk.Button(grid, text=emoji, font=(THEME['font_family'], 16),
-                          width=2, height=1, relief=tk.FLAT,
+            btn = tk.Button(grid, text=emoji, font=(THEME['font'], 18),
+                          width=2, height=1, relief=tk.FLAT, bd=0,
+                          bg=THEME['bg_chat'], activebackground='#25364a',
                           command=lambda e=emoji: self._send_emoji(e, win))
             btn.grid(row=row, column=col, padx=3, pady=3)
 
@@ -733,7 +801,7 @@ class ChatClient:
             return
         try:
             self.socket.sendall(emoji.encode('utf-8'))
-            self._display(f"[公共] 你: {emoji}\n", 'self')
+            self._display(f"你: {emoji}\n", 'self')
         except Exception as e:
             self._display(f"[!] 发送失败: {e}\n", 'error')
         if window:
@@ -749,41 +817,42 @@ class ChatClient:
             self._display(f"[!] 请求失败: {e}\n", 'error')
 
     def _show_help(self):
-        """显示帮助（非模态窗口，不影响聊天）"""
+        """帮助窗口 - Telegram 暗色"""
         win = tk.Toplevel(self.root)
-        win.title("命令帮助 - 可同时聊天")
-        win.geometry("480x420")
+        win.title("命令帮助")
+        win.geometry("480x440")
         win.transient(self.root)
-        win.configure(bg='#f0f0f0')
+        win.configure(bg=THEME['bg_chat'])
+        try:
+            win.attributes('-alpha', 0.95)
+        except Exception:
+            pass
 
-        # 居中
         win.update_idletasks()
         rx, ry = self.root.winfo_x(), self.root.winfo_y()
         rw, rh = self.root.winfo_width(), self.root.winfo_height()
         dx = rx + (rw - 480) // 2
-        dy = ry + (rh - 420) // 2
+        dy = ry + (rh - 440) // 2
         win.geometry(f"+{dx}+{dy}")
 
         tk.Label(win, text="💡 命令帮助",
-                 font=(THEME['font_family'], 14, 'bold'),
-                 bg='#f0f0f0').pack(pady=(15, 10))
-
-        text_frame = tk.Frame(win, bg='#f0f0f0')
-        text_frame.pack(fill=tk.BOTH, expand=True, padx=15, pady=5)
+                 font=(THEME['font'], 14, 'bold'),
+                 bg=THEME['bg_chat'], fg=THEME['accent']).pack(pady=(15, 8))
 
         help_box = scrolledtext.ScrolledText(
-            text_frame, wrap=tk.WORD, width=52, height=16,
-            font=(THEME['font_family'], 10),
-            bg='#1e1e1e', fg='#d4d4d4'
+            win, wrap=tk.WORD, width=52, height=16,
+            font=(THEME['font'], THEME['font_size']),
+            bg=THEME['bg_main'], fg=THEME['text_primary'],
+            relief=tk.FLAT, selectbackground=THEME['accent']
         )
-        help_box.pack(fill=tk.BOTH, expand=True)
+        help_box.pack(fill=tk.BOTH, expand=True, padx=14, pady=5)
         help_box.insert('1.0', HELP_TEXT)
         help_box.config(state='disabled')
 
         tk.Button(win, text="关闭", command=win.destroy,
-                  font=(THEME['font_family'], 10),
-                  bg='#007acc', fg='white', width=10, pady=3,
-                  relief=tk.FLAT, cursor='hand2').pack(pady=(5, 15))
+                  font=(THEME['font'], 10),
+                  bg=THEME['accent'], fg='white', width=10, pady=5,
+                  relief=tk.FLAT, cursor='hand2', bd=0).pack(pady=(5, 16))
 
     def _clear_chat(self):
         """清屏"""
