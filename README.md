@@ -27,46 +27,34 @@
 
 ```
 大作业2/
-├── 📄 综合实验 socket通信编程.docx    ← 实验文档
+├── 📄 综合实验 socket通信编程.docx    ← 实验文档（docs/）
 ├── 📄 README.md                        ← 本文件
 │
-├── 📁 step1/   步骤一：基础 TCP Echo 服务器
-│   ├── server0.py    多线程 Echo 回显
-│   └── client0.py    发送消息 / 接收回显
+├── 📁 src/chatapp/     ⭐ 应用源码
+│   ├── __init__.py     包定义
+│   ├── config.py       统一配置
+│   ├── server.py       全功能服务器
+│   ├── client.py       全功能 GUI 客户端
+│   ├── launcher.py     图形启动菜单
+│   └── run.py          CLI 启动器
 │
-├── 📁 step2/   步骤二：多人聊天室（基础版）
-│   ├── server1.py    多客户端广播 / 上下线通知
-│   └── client1.py    用户名登录 / 收发线程分离
+├── 📁 experiments/     📚 递进式教学实验
+│   ├── step1_echo/        步骤一：基础 TCP Echo
+│   ├── step2_broadcast/   步骤二：多人聊天室
+│   ├── step3_commands/    步骤三：增强版聊天系统
+│   └── step4_gui/         步骤四：图形聊天工具
 │
-├── 📁 step3/   步骤三：增强版聊天系统
-│   ├── server2.py    私聊 / 聊天室 / 命令解析
-│   └── client2.py    命令交互 / 房间管理
+├── 📁 scripts/         🔧 启动与构建脚本
+│   ├── windows/           .bat 脚本
+│   └── macos/             .command 脚本
 │
-├── 📁 step4/   步骤四：图形聊天工具
-│   ├── server3.py    含文件传输中继
-│   └── client3.py    tkinter GUI / 文件 / 表情
+├── 📁 dist/            🏗 PyInstaller 构建输出
 │
-└── 📁 chat_app/   ⭐ 整合版（推荐使用）
-    ├── config.py      统一配置（端口/主题/表情/帮助）
-    ├── server.py      全功能服务器
-    ├── client.py      全功能 GUI 客户端
-    ├── launcher.py    图形启动菜单
-    ├── run.py         命令行启动器
-    ├── build_exe.bat  PyInstaller 打包脚本
-    │
-    ├── 🚀 启动聊天系统.bat    批处理菜单
-    ├── 🚀 启动服务器.bat      直接启动服务器
-    ├── 🚀 启动客户端.bat      直接启动客户端
-    │
-    ├── 📁 downloads/          接收文件保存目录（自动创建）
-    ├── 📁 dist/               PyInstaller 构建输出
-    └── 📁 release/            📦 可分发的软件包
-        └── 聊天系统/           双击即可使用！
-            ├── 聊天系统启动菜单.exe  图形启动菜单
-            ├── 聊天服务器.exe        服务器程序
-            ├── 聊天客户端.exe        客户端程序
-            └── 使用说明.txt          使用指南
-```
+├── 📁 release/v1.0/    📦 发布包
+│   ├── windows/           3 个 .exe 文件
+│   └── source/            源码副本
+│
+└── 📁 docs/            实验文档
 
 ---
 
@@ -77,7 +65,7 @@
 **方式一：双击 EXE（推荐，无需 Python）**
 
 ```
-release/聊天系统/聊天系统启动菜单.exe → 选择启动模式
+release/v1.0/windows/聊天系统启动菜单.exe → 选择启动模式
 ```
 
 **方式二：双击批处理脚本**
@@ -89,9 +77,9 @@ release/聊天系统/聊天系统启动菜单.exe → 选择启动模式
 **方式三：命令行运行 Python 脚本**
 
 ```powershell
-cd chat_app
+cd src/chatapp
 python server.py      # 启动服务器
-python client.py      # 启动客户端（新终端）
+python client.py      # 启动客户端
 python run.py server  # 或使用启动器
 python run.py client
 ```
@@ -102,7 +90,7 @@ python run.py client
 
 ```bash
 # 首次使用：进入目录，添加执行权限
-cd chat_app
+cd scripts/macos
 chmod +x *.command
 ```
 
@@ -118,7 +106,7 @@ chmod +x *.command
 **方式二：终端运行**
 
 ```bash
-cd chat_app
+cd src/chatapp
 python3 server.py        # 启动服务器
 python3 client.py        # 启动客户端
 python3 launcher.py      # 图形启动菜单
