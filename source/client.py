@@ -356,7 +356,7 @@ class ChatClient:
             btn_frame, text="取消连接", command=self.root.destroy,
             font=(THEME['font'], THEME['font_small']),
             bg=THEME['bg_chat'], fg=THEME['text_secondary'],
-            activebackground='#25364a', activeforeground=TEXT_SEC,
+            activebackground='#25364a', activeforeground=THEME['text_secondary'],
             relief=tk.FLAT, bd=0, padx=20, pady=4, cursor='hand2'
         ).pack(pady=(6, 0))
 
